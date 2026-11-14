@@ -12,7 +12,7 @@ import { TOWER } from './world/tower';
 import { groundH } from './world/terrain';
 import { toggleDebug } from './world/debugview';
 import { onSettings, PRESET } from './game/settings';
-import { makeSplashes, makeChimneySmoke, makeFogBanks } from './render/weatherfx';
+import { makeSplashes, makeChimneySmoke, makeFogBanks, makeSky } from './render/weatherfx';
 
 const q = new URLSearchParams(location.search), SAT = +(q.get('sat') ?? 0.2);
 const W = innerWidth, H = innerHeight;
@@ -24,7 +24,7 @@ const cam = new THREE.PerspectiveCamera(W < H ? 80 : 70, W / H, 0.05, 260); scen
 const { moon, hemi } = setupAtmosphere(scene);
 const zaton = buildZaton(scene);
 const dev = makeDevice(); cam.add(dev.obj);
-const rain = makeRain(scene); const splashes = makeSplashes(scene); let smokeTick: ((t: number) => void) | null = null, fogTick: ((t: number) => void) | null = null;
+const rain = makeRain(scene); const splashes = makeSplashes(scene); const skyTick = makeSky(scene); let smokeTick: ((t: number) => void) | null = null, fogTick: ((t: number) => void) | null = null;
 const { comp, grade, setScale } = makePost(renderer, scene, cam, W, H, SAT);
 const player = new Player(cam, renderer.domElement);
 const game = new Game(scene, cam, player, moon, hemi, renderer);
@@ -60,7 +60,7 @@ function frame() {
   for (const p of (window as any).__lp ?? []) p.update(0.016);
   const dt = Math.min(clock.getDelta(), 0.05); t += dt;
   acc += dt; accN++; if (accN >= 90) { const avg = acc / accN; acc = 0; accN = 0; if (!q.get('scale') && !fixedScale) { const ns = avg > 0.026 ? Math.max(0.5, scale - 0.15) : avg < 0.0155 ? Math.min(1, scale + 0.1) : scale; if (Math.abs(ns - scale) > 0.01) { scale = ns; setScale(scale); } } }
-  game.update(dt); { const fl = (gun as any).flash as THREE.Sprite; fl.visible = game.combat.muzzle > 0; if (fl.visible) fl.scale.setScalar(0.12 + Math.random() * 0.1); gun.position.z = -0.38 + game.combat.muzzle * 0.5; } { const bm = (scene as any).__beam; if (bm) bm.material.opacity = 0.15 + 0.85 * Math.max(0, Math.sin(t * 0.9) ** 3); } const shown = fmt(game.s.t, true); if (shown !== lastShown) { lastShown = shown; dev.setTime(shown); } (rain as any).mesh.visible = !game.sceneInside; rain(t, cam.position.x, cam.position.z); splashes(t, cam.position.x, cam.position.z, !game.sceneInside && cam.position.y < 12); smokeTick?.(t); fogTick?.(t); (scene as any).__puddleTick?.(t); grade.uniforms.jump.value = game.jumpFx; grade.uniforms.time.value = t; comp.render();
+  game.update(dt); { const fl = (gun as any).flash as THREE.Sprite; fl.visible = game.combat.muzzle > 0; if (fl.visible) fl.scale.setScalar(0.12 + Math.random() * 0.1); gun.position.z = -0.38 + game.combat.muzzle * 0.5; } { const bm = (scene as any).__beam; if (bm) bm.material.opacity = 0.15 + 0.85 * Math.max(0, Math.sin(t * 0.9) ** 3); } const shown = fmt(game.s.t, true); if (shown !== lastShown) { lastShown = shown; dev.setTime(shown); } (rain as any).mesh.visible = !game.sceneInside; rain(t, cam.position.x, cam.position.z); splashes(t, cam.position.x, cam.position.z, !game.sceneInside && cam.position.y < 12); smokeTick?.(t); fogTick?.(t); skyTick(t, Math.max(game.cs?.glow ?? 0, game.burn.share()), cam.position.x, cam.position.z); (scene as any).__puddleTick?.(t); grade.uniforms.jump.value = game.jumpFx; grade.uniforms.time.value = t; comp.render();
   if (!window.FREEZE) requestAnimationFrame(frame);
 }
 frame();

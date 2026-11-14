@@ -64,3 +64,30 @@ vec3 ripple(vec2 xz){ vec3 acc = vec3(0.0); for (int i = 0; i < 3; i++) { vec2 c
   m.customProgramCacheKey = () => 'puddle-ripples';
   return (t: number) => { u.value = t; };
 }
+
+/** the sky: a dome of slow low clouds lit from below by the city, a moon smear behind them; the glow uniform grows as the city burns */
+export function makeSky(scene: THREE.Scene) {
+  const geo = new THREE.SphereGeometry(230, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.55);
+  const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uTime: { value: 0 }, uGlow: { value: 0 }, uFog: { value: new THREE.Color(0x0b0f15) } },
+    vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_Position.z = gl_Position.w * 0.9999; }`,
+    fragmentShader: `uniform float uTime, uGlow; uniform vec3 uFog; varying vec3 vDir;
+float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * vn(p); p = p * 2.03 + 11.7; a *= 0.5; } return s; }
+void main(){ vec3 d = normalize(vDir); float up = max(0.0, d.y);
+  // clouds on a plane ~300 m up, scrolling east; dense sheet with gaps
+  vec2 uv = d.xz / max(0.08, d.y) * 0.5 + vec2(uTime * 0.004, uTime * 0.0015);
+  float c = fbm(uv * 0.9); float cl = smoothstep(0.42, 0.72, c);
+  vec3 base = uFog * 0.9;                                  // horizon haze
+  vec3 cloudLit = mix(vec3(0.035, 0.04, 0.055), vec3(0.11, 0.06, 0.03), uGlow);      // underside: grey, orange as the city burns
+  vec3 cloudDark = vec3(0.012, 0.015, 0.024);
+  vec3 cloud = mix(cloudDark, cloudLit, smoothstep(0.0, 0.6, c) * (0.5 + 0.5 * (1.0 - up)));
+  // the moon behind the sheet: a soft bright smear where clouds thin
+  vec3 moonDir = normalize(vec3(-0.5, 0.55, -0.4)); float m = pow(max(0.0, dot(d, moonDir)), 160.0) * 1.6 + pow(max(0.0, dot(d, moonDir)), 14.0) * 0.18;
+  vec3 col = mix(base, cloud, smoothstep(0.0, 0.35, up)); col += vec3(0.75, 0.82, 0.95) * m * 0.45 * (1.0 - cl * 0.85);
+  // city glow near the horizon all around, stronger over the east (warehouse) when burning
+  col += vec3(0.5, 0.26, 0.1) * (0.02 + uGlow * 0.22) * pow(1.0 - up, 6.0);
+  gl_FragColor = vec4(col, 1.0); }` });
+  const sky = new THREE.Mesh(geo, mat); sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
+  return (t: number, glow: number, cx: number, cz: number) => { mat.uniforms.uTime.value = t; mat.uniforms.uGlow.value = glow; sky.position.set(cx, -20, cz); };
+}
