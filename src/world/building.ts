@@ -78,7 +78,8 @@ export function building(bt: Batcher, scene: THREE.Scene, o: BuildingOpts): Buil
     // footprint marker (underground, no blocking) so ground cells and house-fit tests know the building is here
     const [FX, , FZ] = P(0, 0, -depth / 2); world.add(FX, FZ, w / 2, depth / 2, ry, base - 40, base - 39, 'building');
   }
-  box(M.stone, w + 0.04, 1.25, 0.12, 0, 0.62, 0.05, 1.6);
+  box(M.stone, w + 0.04, 1.25, 0.14, 0, 0.62, 0.06, 1.6); for (let q = 0; q < 3; q++) box(M.dark, w + 0.06, 0.02, 0.15, 0, 0.3 + q * 0.32, 0.07, 1);  // plinth with joint lines
+  for (const sx of [-1, 1]) for (let q = 0; q < Math.floor(H / 0.62); q++) if (q % 2 === 0) box(M.cornice, 0.5, 0.58, 0.07, sx * (w / 2 - 0.25), 0.33 + q * 0.62, 0.035, 1.2);  // quoins at the corners
   for (let f = 1; f < floors; f++) box(M.cornice, w + 0.1, 0.16, 0.22, 0, f * FH + 0.35, 0.08, 1.2);
   box(M.cornice, w + 0.3, 0.32, 0.5, 0, H - 0.1, 0.2, 1.2); box(M.cornice, w + 0.36, 0.12, 0.6, 0, H + 0.12, 0.26, 1.2);
   for (let f = 0; f < floors; f++) for (let b = 0; b < bays; b++) {
@@ -99,10 +100,14 @@ export function building(bt: Batcher, scene: THREE.Scene, o: BuildingOpts): Buil
     }
     if (f === 0 && !shop && R(b) < 0.15) continue;
     const ww = Math.min(1.05, bw * 0.48), wh = f === 0 ? 1.6 : 1.75, wy = y0 + 1.0 + wh / 2; const L_ = R(f * 10 + b) < lit;
-    box(M.frame, ww + 0.2, wh + 0.2, 0.06, cx, wy, 0.03);
-    if (L_) { win(ww, wh, cx, wy, 0.065, Math.floor(R(f * 17 + b * 5 + 2) * 4)); if (f === 0) pool(cx, ww, 0.35); } else { box(M.glass, ww, wh, 0.02, cx, wy, 0.065); box(M.frame, ww, 0.05, 0.05, cx, wy + wh * 0.18, 0.08); box(M.frame, 0.05, wh, 0.05, cx, wy, 0.08); }
-    box(M.cornice, ww + 0.36, 0.08, 0.22, cx, wy - wh / 2 - 0.12, 0.1, 1.2);
-    box(M.cornice, ww + 0.3, 0.14, 0.08, cx, wy + wh / 2 + 0.15, 0.05, 1.2);
+    const D = o.hollow ? 0.06 : 0.22; // recess depth: solid houses get real reveals (the wall box is behind), hollow ones stay shallow (interiors)
+    // reveals: two jambs, a head and a sill forming the opening, in stone a shade lighter than the wall
+    box(M.cornice, 0.12, wh + 0.24, D + 0.04, cx - ww / 2 - 0.06, wy, -D / 2 + 0.02, 1.2); box(M.cornice, 0.12, wh + 0.24, D + 0.04, cx + ww / 2 + 0.06, wy, -D / 2 + 0.02, 1.2);
+    box(M.cornice, ww + 0.24, 0.12, D + 0.04, cx, wy + wh / 2 + 0.06, -D / 2 + 0.02, 1.2);
+    box(M.cornice, ww + 0.44, 0.1, D + 0.3, cx, wy - wh / 2 - 0.1, -D / 2 + 0.15, 1.2);          // sill ledge sticking out
+    box(M.frame, ww + 0.1, wh + 0.1, 0.05, cx, wy, -D + 0.03);
+    if (L_) { win(ww, wh, cx, wy, -D + 0.065, Math.floor(R(f * 17 + b * 5 + 2) * 4)); if (f === 0) pool(cx, ww, 0.35); } else { box(M.glass, ww, wh, 0.02, cx, wy, -D + 0.065); box(M.frame, ww, 0.05, 0.05, cx, wy + wh * 0.18, -D + 0.08); box(M.frame, 0.05, wh, 0.05, cx, wy, -D + 0.08); }
+    if (f >= 1 && R(f * 4 + b * 9) < 0.5) box(M.cornice, ww + 0.5, 0.16, 0.14, cx, wy + wh / 2 + 0.28, 0.07, 1.2);  // a pediment band over some upper windows
     if (R(f + b * 5) < 0.35 && !L_) { box(M.wood, ww * 0.55, wh + 0.1, 0.04, cx - ww * 0.8, wy, 0.08, 1); box(M.wood, ww * 0.55, wh + 0.1, 0.04, cx + ww * 0.8, wy, 0.08, 1); }
     if (f >= 1 && R(f * 3 + b) < 0.12) { box(M.stone, ww + 0.9, 0.12, 0.8, cx, y0 + 0.95, 0.4, 1.2); for (let k = 0; k < 7; k++) box(M.iron, 0.025, 0.85, 0.025, cx - (ww + 0.8) / 2 + k * (ww + 0.8) / 6, y0 + 1.42, 0.78); box(M.iron, ww + 0.9, 0.04, 0.04, cx, y0 + 1.85, 0.78); }
   }
@@ -118,7 +123,7 @@ export function building(bt: Batcher, scene: THREE.Scene, o: BuildingOpts): Buil
   if (sign && shop) { // a bracket sign hanging out over the pavement, readable along the street
     const short = sign.replace(/[«»]/g, '').split(/[\s·]+/)[0]; const bs = signMesh(short, 1.1, 0.45); const [X, Y, Z] = P(-w / 2 + 0.75, 3.75, 0.62); bs.position.set(X, Y, Z); bs.rotation.y = ry + Math.PI / 2; scene.add(bs);
     box(M.iron, 0.05, 0.05, 1.1, -w / 2 + 0.75, 4.05, 0.55); box(M.iron, 0.05, 0.5, 0.05, -w / 2 + 0.75, 3.8, 1.08); }
-  box(M.iron, 0.09, H, 0.09, w / 2 - 0.25, H / 2, 0.12);
+  box(M.iron, 0.09, H, 0.09, w / 2 - 0.25, H / 2, 0.12); box(M.iron, 0.09, H * 0.5, 0.09, -w / 2 + 0.25, H * 0.75, 0.12); box(M.iron, w + 0.2, 0.1, 0.12, 0, H + 0.3, 0.34, 1);  // downpipes and the gutter
   if (roof === 'gable') {
     const hw = w / 2 + 0.25, rh = 2.6 + R(2) * 1.2, d0 = 0.5, d1 = -depth - 0.3, pos: number[] = [];
     const qd = (a: number[], b: number[], c: number[], d: number[]) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);

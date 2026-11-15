@@ -25,7 +25,7 @@ export function lamp(scene: THREE.Scene, x: number, z: number, y0 = groundH(x, z
   paneM.push(new THREE.Matrix4().makeTranslation(0, 3.85, 0).premultiply(m4));
   const top = new THREE.Vector3(0, 3.85, 0).applyMatrix4(m4); bulbPos.push(top);
   world.add(x, z, 0.2, 0.2, 0, y0, y0 + 4.4, 'solid');
-  const rec: LampRec = { x, y: y0 + 3.65, z, on: true, i: lamps.length, color: 0xffb070, intensity: 13, dist: 15 }; lamps.push(rec); return rec;
+  const rec: LampRec = { x, y: y0 + 3.65, z, on: true, i: lamps.length, color: 0xffb070, intensity: 18, dist: 17 }; lamps.push(rec); return rec;
 }
 /** call once after every lamp() */
 export function finalizeLamps(scene: THREE.Scene) {

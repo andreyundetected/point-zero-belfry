@@ -18,7 +18,7 @@ export function makePost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam:
   float red=smoothstep(.78,.92,(c.r-max(c.g,c.b))/max(c.r,1e-4))*smoothstep(.03,.1,c.r);
   float fire=smoothstep(.04,.16,l)*step(1.25,c.r/max(c.g,1e-3))*step(1.5,c.g/max(c.b,1e-3));
   vec3 col=mix(mix(mono,c,sat),vec3(c.r*1.25,c.g*.6,c.b*.6),red); col=mix(col,vec3(c.r*1.1,c.g*.68,c.b*.3),fire*.92);
-  vec2 d=vUv-.5; col*=mix(.5,1.,smoothstep(.9,.25,length(d*vec2(1.,res.y/res.x))*1.25)); col+=(h(vUv*res+time)-.5)*.035; gl_FragColor=vec4(col,1.);}`,
+  col=mix(col, col*vec3(1.06,1.0,0.93), smoothstep(.12,.5,l)); col=col*1.12+0.006; vec2 d=vUv-.5; col*=mix(.5,1.,smoothstep(.9,.25,length(d*vec2(1.,res.y/res.x))*1.25)); col+=(h(vUv*res+time)-.5)*.035; gl_FragColor=vec4(col,1.);}`,
   });
   comp.addPass(grade); comp.addPass(new OutputPass());
   const bloom = comp.passes[1] as UnrealBloomPass;

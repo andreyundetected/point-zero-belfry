@@ -86,8 +86,9 @@ export function buildInteriors(scene: THREE.Scene, bt: Batcher, pf: PropField) {
     for (const [lx, lz, r] of seats) F.prop('dungeon/chair', lx, lz, 0, { h: 0.95, rot: r, collide: false });
     for (const [lx, lz] of [[-4.6, -2.0], [-4.6, -6.0], [3.0, -7.0]]) { F.prop('dungeon/table_small', lx, lz, 0, { h: 0.78 }); F.prop('dungeon/stool', lx + 0.7, lz, 0, { h: 0.5, collide: false }); F.prop('dungeon/stool', lx - 0.7, lz, 0, { h: 0.5, collide: false }); }
     F.prop('interior_q/fireplace', -5.2, -4.6, 0, { l: 2.8, rot: Math.PI / 2 });
-    F.light(room, -5.0, -4.6, 0, 1.0, 0xff8a40, 7, 9, () => true);
-    for (const [lx, lz, k] of [[-3.2, -3.0, 'a'], [0.2, -3.6, 'b'], [2.4, -6.4, 'c']] as [number, number, string][]) { F.prop('interior_q/light_ceilingsingle', lx, lz, 0, { h: 0.4, ly: 2.35, collide: false }); F.light(room, lx, lz, 0, 2.2, 0xffb070, 8, 10, () => true, true); void k; }
+    F.light(room, -5.0, -4.6, 0, 1.0, 0xff8a40, 10, 10, () => true);
+    F.prop('interior_q/carpet_1', 0.2, -3.6, 0, { l: 6.2, collide: false });
+    for (const [lx, lz, k] of [[-3.2, -3.0, 'a'], [0.2, -3.6, 'b'], [2.4, -6.4, 'c']] as [number, number, string][]) { F.prop('interior_q/light_ceilingsingle', lx, lz, 0, { h: 0.4, ly: 2.35, collide: false }); F.light(room, lx, lz, 0, 2.2, 0xffa860, 11, 11, () => true, true); void k; }
     // upstairs room: bed, chair and the coat with the monogram (the false lead)
     F.prop('interior_q/bed_single', -4.2, -7.0, 1, { l: 2.1 }); F.prop('dungeon/chair', -1.2, -7.8, 1, { h: 0.95, collide: false, rot: Math.PI });
     const coat = F.box(new THREE.MeshStandardMaterial({ color: 0x6e6a60, roughness: 0.9 }), 0.5, 0.75, 0.12, -1.2, -8.1, 1, 0.55, { collide: false }); world2.coat = coat;

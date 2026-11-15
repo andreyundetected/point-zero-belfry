@@ -63,6 +63,8 @@ float groundAt(vec2 xz){ float g = smoothstep(0., 1., (-xz.y - 5.) / 50.) * smoo
   diffuseColor.rgb *= mix(0.72, 1.18, big * ${strength.toFixed(2)} + (1. - ${strength.toFixed(2)}) * 0.5);
   float above = vWP.y - groundAt(vWP.xz);
   diffuseColor.rgb *= mix(0.45, 1.0, smoothstep(0.0, 0.75, above));                        // dirt at the foot
+  diffuseColor.rgb *= 0.92 + 0.08 * smoothstep(0.0, 2.2, above);                             // contact shade near the ground
+  diffuseColor.rgb *= 1.0 - 0.12 * vn(vWP.xz * 0.9 + vWP.y * 0.7) * vn(vWP.xz * 2.3 - vWP.y * 1.1); // soot and damp patches
   float col = h2(vec2(floor((vWP.x + vWP.z) * 1.7), 3.0)); float streak = step(0.82, col) * smoothstep(0.0, 1.0, fract(-vWP.y * 0.12 + col * 7.0)) * 0.22;
   diffuseColor.rgb *= 1.0 - streak * ${strength.toFixed(2)};                                          // rain streaks under sills
   vWet = clamp(streak * 2.2 + (1.0 - smoothstep(0.0, 1.6, above)) * 0.7 + vn(vWP.xz * 0.5 + vWP.y * 0.3) * 0.25, 0.0, 1.0);
