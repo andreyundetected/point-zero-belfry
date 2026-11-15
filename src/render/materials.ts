@@ -14,8 +14,8 @@ function pbr(name: string, { rough = 0.85, tint = 0xffffff, nrm = name, ns = 1 }
 export const M = {
   brick: pbr('brick_red'), brickD: pbr('brick_dark'), stone: pbr('stone_base'),
   plaster: pbr('plaster'), plaster2: pbr('plaster2', { nrm: 'plaster' }), plaster3: pbr('plaster3', { nrm: 'plaster' }),
-  roof: pbr('roof', { rough: 0.6 }), wood: pbr('wood', { rough: 0.7 }), flags: pbr('flags', { rough: 0.45 }),
-  setts: new THREE.MeshStandardMaterial({ map: tex('setts_albedo.png', true), normalMap: tex('setts_normal.png'), roughnessMap: tex('setts_rough.png'), roughness: 1, envMapIntensity: 1.6 }),
+  roof: pbr('roof', { rough: 0.6 }), wood: pbr('wood', { rough: 0.7 }), flags: pbr('flags', { rough: 0.38 }),
+  setts: new THREE.MeshStandardMaterial({ map: tex('setts_albedo.png', true), normalMap: tex('setts_normal.png'), roughnessMap: tex('setts_rough.png'), roughness: 0.75, envMapIntensity: 2.0 }),
   frame: new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: 0.6 }),
   iron: new THREE.MeshStandardMaterial({ color: 0x151617, roughness: 0.5, metalness: 0.6 }),
   glass: new THREE.MeshPhysicalMaterial({ color: 0x05070a, roughness: 0.05, metalness: 0.2, clearcoat: 1, envMapIntensity: 1.4 }),
@@ -45,6 +45,8 @@ function litAtlas() {
     g.restore(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
+/** the glow a lit window lays on the pavement: additive, soft-edged, vertex colour = strength */
+export const POOL = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d')!; const gr = g.createRadialGradient(64, 8, 2, 64, 8, 60); gr.addColorStop(0, 'rgba(255,190,110,0.55)'); gr.addColorStop(0.5, 'rgba(255,170,90,0.2)'); gr.addColorStop(1, 'rgba(255,160,80,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); })();
 export const LIT = new THREE.MeshBasicMaterial({ map: litAtlas(), color: new THREE.Color(0xffffff).multiplyScalar(0.62) });
 
 /** G1: walls never read as one wallpaper: big-scale tone variation (6-10 m), a dirt band at the foot following the terrain, and rain streaks */
@@ -63,7 +65,10 @@ float groundAt(vec2 xz){ float g = smoothstep(0., 1., (-xz.y - 5.) / 50.) * smoo
   diffuseColor.rgb *= mix(0.45, 1.0, smoothstep(0.0, 0.75, above));                        // dirt at the foot
   float col = h2(vec2(floor((vWP.x + vWP.z) * 1.7), 3.0)); float streak = step(0.82, col) * smoothstep(0.0, 1.0, fract(-vWP.y * 0.12 + col * 7.0)) * 0.22;
   diffuseColor.rgb *= 1.0 - streak * ${strength.toFixed(2)};                                          // rain streaks under sills
-}`);
+  vWet = clamp(streak * 2.2 + (1.0 - smoothstep(0.0, 1.6, above)) * 0.7 + vn(vWP.xz * 0.5 + vWP.y * 0.3) * 0.25, 0.0, 1.0);
+}`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+roughnessFactor = mix(roughnessFactor, 0.25, vWet * ${strength.toFixed(2)});                        // wet stone and brick are glossy where water runs`)
+      .replace('varying vec3 vWP;', 'varying vec3 vWP; float vWet = 0.0;');
   };
   m.customProgramCacheKey = () => 'weather' + strength;
 }

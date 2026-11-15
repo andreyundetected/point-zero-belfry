@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { M } from '../render/materials';
+import { M, POOL } from '../render/materials';
 import { hash } from './terrain';
 
 // World-space UVs so brick/stone scale is identical on every house.
@@ -33,7 +33,7 @@ export class Batcher {
   flush(scene: THREE.Object3D) {
     for (const { mat, gs } of this.b.values()) {
       const m = new THREE.Mesh(mergeGeometries(gs.map(g => g.index ? g.toNonIndexed() : g))!, mat);
-      m.castShadow = m.receiveShadow = !(mat === M.lit || mat === M.lit2); scene.add(m);
+      m.castShadow = m.receiveShadow = !(mat === M.lit || mat === M.lit2 || mat === POOL); if (mat === POOL) m.renderOrder = 1; scene.add(m);
     }
     this.b.clear();
   }

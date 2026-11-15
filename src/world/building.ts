@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { M, LIT, LIT_VARIANTS } from '../render/materials';
+import { M, LIT, LIT_VARIANTS, POOL } from '../render/materials';
 import { Batcher, mtx } from './batch';
 import { groundH, hash } from './terrain';
 import { world } from './colliders';
@@ -28,6 +28,8 @@ export function building(bt: Batcher, scene: THREE.Scene, o: BuildingOpts): Buil
   const P = (lx: number, ly: number, lz: number): [number, number, number] => { const v = new THREE.Vector3(lx, ly, lz).applyAxisAngle(UP, ry); return [x + v.x, base + ly, z + v.z]; };
   const box = (mat: THREE.Material, w_: number, h_: number, d_: number, lx: number, ly: number, lz: number, tile?: number) => { const [X, Y, Z] = P(lx, ly, lz); bt.box(mat, w_, h_, d_, mtx(X, Y, Z, ry), tile); };
   /** a lit window pane: its own 0..1 UVs into one of the atlas variants (shop = 4..5), never the world-tiled wall UVs */
+  /** warm light the window throws on the wet pavement: a soft additive quad, merged into one mesh (POOL) */
+  const pool = (lx: number, w_: number, strength: number) => { const g = new THREE.PlaneGeometry(w_ + 1.6, 2.2); g.rotateX(-Math.PI / 2); const uv = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.98 + 0.01); const col = new Float32Array(g.attributes.position.count * 3).fill(strength); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); const [X, Y, Z] = P(lx, 0, 1.25); void Y; g.applyMatrix4(mtx(X, base + 0.3 + 0.02, Z, ry)); bt.geo(POOL, g); };
   const win = (w_: number, h_: number, lx: number, ly: number, lz: number, variant: number, side = 0) => { const g = new THREE.BoxGeometry(side ? 0.02 : w_, h_, side ? w_ : 0.02); const uv = g.attributes.uv as THREE.BufferAttribute; const v = variant % LIT_VARIANTS; for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) + v) / LIT_VARIANTS); const [X, Y, Z] = P(lx, ly, lz); g.applyMatrix4(mtx(X, Y, Z, ry)); bt.geo(LIT, g); };
   const bays = Math.max(2, Math.round(w / 2.3)), bw = w / bays;
   const dbay = Math.floor(bays * door), dcx = -w / 2 + bw * (dbay + 0.5);
@@ -84,7 +86,7 @@ export function building(bt: Batcher, scene: THREE.Scene, o: BuildingOpts): Buil
     const isDoor = f === 0 && b === Math.floor(bays * door);
     if (f === 0 && shop && !isDoor) {
       const ww = bw * 0.82, wh = 2.2; box(M.frame, ww + 0.16, wh + 0.16, 0.08, cx, y0 + 0.55 + wh / 2, 0.04); const lt = R(b + 9) < 0.6;
-      if (lt) win(ww, wh, cx, y0 + 0.55 + wh / 2, 0.09, 4 + (b % 2)); else box(M.glass, ww, wh, 0.02, cx, y0 + 0.55 + wh / 2, 0.09); box(M.frame, 0.05, wh, 0.06, cx, y0 + 0.55 + wh / 2, 0.11); continue;
+      if (lt) { win(ww, wh, cx, y0 + 0.55 + wh / 2, 0.09, 4 + (b % 2)); pool(cx, ww, 0.55); } else box(M.glass, ww, wh, 0.02, cx, y0 + 0.55 + wh / 2, 0.09); box(M.frame, 0.05, wh, 0.06, cx, y0 + 0.55 + wh / 2, 0.11); continue;
     }
     if (isDoor) {
       const dw = 1.15, dh = 2.35;
@@ -98,7 +100,7 @@ export function building(bt: Batcher, scene: THREE.Scene, o: BuildingOpts): Buil
     if (f === 0 && !shop && R(b) < 0.15) continue;
     const ww = Math.min(1.05, bw * 0.48), wh = f === 0 ? 1.6 : 1.75, wy = y0 + 1.0 + wh / 2; const L_ = R(f * 10 + b) < lit;
     box(M.frame, ww + 0.2, wh + 0.2, 0.06, cx, wy, 0.03);
-    if (L_) win(ww, wh, cx, wy, 0.065, Math.floor(R(f * 17 + b * 5 + 2) * 4)); else { box(M.glass, ww, wh, 0.02, cx, wy, 0.065); box(M.frame, ww, 0.05, 0.05, cx, wy + wh * 0.18, 0.08); box(M.frame, 0.05, wh, 0.05, cx, wy, 0.08); }
+    if (L_) { win(ww, wh, cx, wy, 0.065, Math.floor(R(f * 17 + b * 5 + 2) * 4)); if (f === 0) pool(cx, ww, 0.35); } else { box(M.glass, ww, wh, 0.02, cx, wy, 0.065); box(M.frame, ww, 0.05, 0.05, cx, wy + wh * 0.18, 0.08); box(M.frame, 0.05, wh, 0.05, cx, wy, 0.08); }
     box(M.cornice, ww + 0.36, 0.08, 0.22, cx, wy - wh / 2 - 0.12, 0.1, 1.2);
     box(M.cornice, ww + 0.3, 0.14, 0.08, cx, wy + wh / 2 + 0.15, 0.05, 1.2);
     if (R(f + b * 5) < 0.35 && !L_) { box(M.wood, ww * 0.55, wh + 0.1, 0.04, cx - ww * 0.8, wy, 0.08, 1); box(M.wood, ww * 0.55, wh + 0.1, 0.04, cx + ww * 0.8, wy, 0.08, 1); }
