@@ -2,12 +2,16 @@ import * as THREE from 'three';
 import { NpcDef, NPCS } from '../sim/npcs';
 import { SimWorld } from '../sim/world';
 import { createPerson, Person } from './people';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** keeps people alive in the scene only near the player (LOD: spec 15.4), driven by the deterministic sim */
 export class NpcRuntime {
   active = new Map<string, Person>(); loading = new Set<string>(); radius = 24; far = 70; maxPeople = 10; pending: string[] = [];
   /** distant people are cheap dark silhouettes (capsules) - the full Mixamo bodies are 50k triangles each */
-  lod = new Map<string, THREE.Mesh>(); capGeo = new THREE.CapsuleGeometry(0.24, 1.2, 2, 6);
+  lod = new Map<string, THREE.Mesh>(); capGeo = (() => { // a far person: torso, head, two legs in one geometry (reads as a figure, not a pill)
+    const parts: THREE.BufferGeometry[] = []; const add = (g: THREE.BufferGeometry, x: number, y: number, z: number) => { g.translate(x, y, z); parts.push(g); };
+    add(new THREE.BoxGeometry(0.42, 0.62, 0.24), 0, 1.18, 0); add(new THREE.SphereGeometry(0.11, 8, 6), 0, 1.6, 0); add(new THREE.BoxGeometry(0.15, 0.85, 0.18), -0.1, 0.43, 0); add(new THREE.BoxGeometry(0.15, 0.85, 0.18), 0.1, 0.43, 0); add(new THREE.BoxGeometry(0.11, 0.55, 0.14), -0.27, 1.05, 0); add(new THREE.BoxGeometry(0.11, 0.55, 0.14), 0.27, 1.05, 0);
+    const merged = mergeGeometries(parts.map(g => g.toNonIndexed()), false)!; return merged; })();
   lookAt = new THREE.Vector3(); talkingTo = ''; panic: { x: number; z: number; t: number } | null = null; fireAt: (x: number, z: number) => boolean = () => false; private side = new Map<string, number>();
   poses = new Map<string, { x: number; y: number; z: number; ry: number; a: string; hidden: boolean; walking?: boolean }>();
   constructor(public scene: THREE.Scene, public sim: SimWorld) {}
@@ -31,7 +35,7 @@ export class NpcRuntime {
     }
     // silhouettes for everyone visible between the detail radius and the far radius
     const sil = new Set<string>();
-    for (const d of NPCS) { const p = this.poses.get(d.id)!; if (p.hidden) continue; const dist = Math.hypot(p.x - px, p.z - pz) + Math.abs(p.y - py) * 2; if (dist >= this.radius - 2 && dist < this.far) { sil.add(d.id); let m = this.lod.get(d.id); if (!m) { m = new THREE.Mesh(this.capGeo, new THREE.MeshStandardMaterial({ color: d.look.coat, roughness: 1 })); this.scene.add(m); this.lod.set(d.id, m); } m.visible = !this.active.has(d.id); const sc = d.look.scale ?? 1; m.scale.setScalar(sc); m.position.set(p.x, p.y + 0.85 * sc, p.z); } }
+    for (const d of NPCS) { const p = this.poses.get(d.id)!; if (p.hidden) continue; const dist = Math.hypot(p.x - px, p.z - pz) + Math.abs(p.y - py) * 2; if (dist >= this.radius - 2 && dist < this.far) { sil.add(d.id); let m = this.lod.get(d.id); if (!m) { m = new THREE.Mesh(this.capGeo, new THREE.MeshStandardMaterial({ color: d.look.coat, roughness: 1 })); this.scene.add(m); this.lod.set(d.id, m); } m.visible = !this.active.has(d.id); const sc = d.look.scale ?? 1; const walking = !!(p as any).walking; m.scale.set(sc, sc * (/^sit|^cry/.test(p.a) ? 0.72 : 1), sc); m.position.set(p.x, p.y + (walking ? Math.abs(Math.sin(t * 5.2 + d.id.length)) * 0.04 : 0), p.z); m.rotation.y = p.ry; m.rotation.z = walking ? Math.sin(t * 5.2 + d.id.length) * 0.04 : 0; } }
     for (const [id, m] of this.lod) if (!sil.has(id)) m.visible = false;
     cand.sort((a, b) => a.dist - b.dist); const want = new Set(cand.slice(0, this.maxPeople).map(c => c.d.id));
     for (const [id, per] of this.active) if (!want.has(id) || this.poses.get(id)!.hidden || (Math.hypot(this.poses.get(id)!.x - px, this.poses.get(id)!.z - pz) > this.radius + 6)) { per.dispose(); this.active.delete(id); }
